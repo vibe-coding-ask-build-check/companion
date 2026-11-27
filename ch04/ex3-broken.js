@@ -1,0 +1,3 @@
+let fromForm = "5";
+let extra = 5;
+console.log(fromForm + extra);

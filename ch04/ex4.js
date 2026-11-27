@@ -1,0 +1,10 @@
+const months = 24;
+const planAMonthly = 45;
+const planAPhone = 0;
+const planBMonthly = 35;
+const planBPhone = 300;
+const planATotal = planAMonthly * months + planAPhone;
+const planBTotal = planBMonthly * months + planBPhone;
+console.log(`Plan A over ${months} months: $${planATotal}`);
+console.log(`Plan B over ${months} months: $${planBTotal}`);
+console.log(`Difference: $${Math.abs(planATotal - planBTotal)}`);
