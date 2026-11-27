@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Habit Tracker</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #0f172a; color: #f1f5f9; margin: 0; padding: 24px; }
+    main { max-width: 520px; margin: 0 auto; }
+    h1 { font-size: 30px; margin-bottom: 4px; }
+    .subtitle { color: #94a3b8; margin-top: 0; }
+    form { display: flex; gap: 8px; margin: 24px 0 8px; }
+    label { position: absolute; left: -9999px; }
+    input { flex: 1; min-width: 0; font-size: 18px; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #f1f5f9; }
+    button { font-size: 16px; padding: 12px 16px; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; }
+    .add { background: #f43f5e; color: white; }
+    #message { color: #fda4af; min-height: 22px; margin: 0 0 16px; }
+    ul { list-style: none; padding: 0; }
+    li { display: flex; align-items: center; gap: 12px; background: #1e293b; padding: 14px; border-radius: 12px; margin-bottom: 10px; }
+    .tick { width: 48px; height: 48px; border-radius: 50%; background: #334155; color: white; font-size: 22px; padding: 0; }
+    .tick.done { background: #22c55e; }
+    .name { flex: 1; font-size: 18px; }
+    .streak { color: #fbbf24; font-weight: bold; }
+    .delete { background: transparent; color: #64748b; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>🔥 Habit Tracker</h1>
+    <p class="subtitle">Tick it off. Keep the streak alive.</p>
+
+    <form id="addForm">
+      <label for="habitName">New habit</label>
+      <input id="habitName" placeholder="e.g. 20 push-ups" maxlength="60" autocomplete="off">
+      <button class="add" type="submit">Add habit</button>
+    </form>
+    <p id="message" role="status"></p>
+
+    <ul id="habitList"></ul>
+  </main>
+
+  <script>
+    // ---------- Talking to the server ----------
+    async function callServer(method, url, data) {
+      const options = { method: method, headers: { "Content-Type": "application/json" } };
+      if (data) {
+        options.body = JSON.stringify(data);
+      }
+      let response;
+      try {
+        response = await fetch(url, options);
+      } catch {
+        throw new Error("Can't reach the server. Is it running?");
+      }
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || "Something went wrong.");
+      }
+      return result;
+    }
+
+    // ---------- Drawing the list ----------
+    function showHabits(habits) {
+      const list = document.getElementById("habitList");
+      list.innerHTML = "";
+      if (habits.length === 0) {
+        const empty = document.createElement("li");
+        empty.textContent = "No habits yet. Add your first one above.";
+        list.appendChild(empty);
+        return;
+      }
+      for (const habit of habits) {
+        const item = document.createElement("li");
+
+        const tick = document.createElement("button");
+        tick.className = habit.doneToday ? "tick done" : "tick";
+        tick.textContent = habit.doneToday ? "✓" : "";
+        tick.setAttribute("aria-label", habit.doneToday ? `Untick ${habit.name}` : `Tick off ${habit.name} for today`);
+        tick.addEventListener("click", () => toggle(habit.id));
+
+        const name = document.createElement("span");
+        name.className = "name";
+        name.textContent = habit.name; // textContent, never innerHTML, for anything a user typed
+
+        const streak = document.createElement("span");
+        streak.className = "streak";
+        streak.textContent = habit.streak > 0 ? `🔥 ${habit.streak}` : "";
+
+        const remove = document.createElement("button");
+        remove.className = "delete";
+        remove.textContent = "Delete";
+        remove.addEventListener("click", () => removeHabit(habit.id, habit.name));
+
+        item.append(tick, name, streak, remove);
+        list.appendChild(item);
+      }
+    }
+
+    function showMessage(text) {
+      document.getElementById("message").textContent = text;
+    }
+
+    // ---------- What the buttons do ----------
+    async function loadHabits() {
+      try {
+        showHabits(await callServer("GET", "/api/habits"));
+      } catch (error) {
+        showMessage("Can't reach the server. Is it running?");
+      }
+    }
+
+    async function toggle(id) {
+      try {
+        showHabits(await callServer("POST", `/api/habits/${id}/checkin`));
+      } catch (error) {
+        showMessage(error.message);
+      }
+    }
+
+    async function removeHabit(id, name) {
+      if (!confirm(`Delete "${name}" and its whole history?`)) {
+        return;
+      }
+      try {
+        showHabits(await callServer("DELETE", `/api/habits/${id}`));
+      } catch (error) {
+        showMessage(error.message);
+      }
+    }
+
+    document.getElementById("addForm").addEventListener("submit", async (event) => {
+      event.preventDefault(); // stop the page from reloading
+      const box = document.getElementById("habitName");
+      const name = box.value.trim();
+      if (name === "") {
+        showMessage("Type a habit first.");
+        return;
+      }
+      try {
+        showHabits(await callServer("POST", "/api/habits", { name: name }));
+        box.value = "";
+        showMessage("");
+      } catch (error) {
+        showMessage(error.message);
+      }
+    });
+
+    loadHabits();
+  </script>
+</body>
+</html>

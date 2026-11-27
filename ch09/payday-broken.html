@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Payday Countdown</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #1e1e2f, #3a3a5c);
+      color: #f5f5f5;
+      text-align: center;
+      padding-top: 80px;
+      margin: 0;
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+    h1 { font-size: 44px; }
+    #days { font-size: 110px; font-weight: bold; color: #4ade80; margin-bottom: 8px; }
+    #note { font-size: 18px; color: #c7c7d9; margin-bottom: 32px; }
+    button {
+      font-size: 20px;
+      padding: 12px 28px;
+      border: none;
+      border-radius: 12px;
+      background: #4ade80;
+      color: #1e1e2f;
+      font-weight: bold;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <h1>💸 Payday Countdown 💸</h1>
+  <p>Days until I get paid:</p>
+  <div id="days">?</div>
+  <p id="note"></p>
+  <button onclick="holdTheLine()">Hold the line</button>
+
+  <script>
+    // Change this number to the day of the month you get paid (1 to 28)
+    const payday = 15;
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    let next = new Date(today.getFullYear(), today.getMonth(), payday);
+    if (next < today) {
+      next = new Date(today.getFullYear(), today.getMonth() + 1, payday);
+    }
+    const daysLeft = Math.round((next - today) / (1000 * 60 * 60 * 24));
+    if (daysLeft === 0) {
+      document.getElementById("days").textContent = "Today!";
+      document.getElementById("note").textContent = "Pay day. Spend wisely.";
+    } else {
+      document.getElementById("day").textContent = daysLeft;
+      document.getElementById("note").textContent = "Next payday: " + next.toDateString();
+    }
+
+    function holdTheLine() {
+      document.body.style.background = "linear-gradient(135deg, #14532d, #4ade80)";
+      alert("Stay strong. Payday is coming. 💸");
+    }
+  </script>
+</body>
+</html>

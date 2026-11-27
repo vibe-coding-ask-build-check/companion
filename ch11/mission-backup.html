@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Subscriptions</title>
+  <style>
+    /* Look: dark, calm, big text that's easy to tap */
+    body { font-family: system-ui, sans-serif; background: #111827; color: #f3f4f6; max-width: 560px; margin: 0 auto; padding: 24px; }
+    h1 { margin-bottom: 4px; }
+    .totals { font-size: 1.4rem; color: #f87171; margin: 8px 0 20px; }
+    form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    label { display: flex; flex-direction: column; font-size: 0.9rem; gap: 4px; }
+    input { padding: 10px; font-size: 1rem; border-radius: 8px; border: 1px solid #4b5563; background: #1f2937; color: #f3f4f6; min-width: 0; }
+    .wide { grid-column: 1 / -1; }
+    button { padding: 12px; font-size: 1rem; border: 0; border-radius: 8px; background: #14b8a6; color: #04201d; font-weight: 700; cursor: pointer; }
+    #message { min-height: 1.4em; color: #fbbf24; }
+    ul { list-style: none; padding: 0; }
+    li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px; margin-bottom: 8px; background: #1f2937; border-radius: 8px; }
+    li button { background: #374151; color: #f3f4f6; padding: 8px 12px; font-weight: 400; }
+    .soon { border-left: 4px solid #f87171; }
+  </style>
+</head>
+<body>
+  <h1>My Subscriptions</h1>
+  <p class="totals" id="totals"></p>
+
+  <form id="addForm">
+    <label class="wide">Name <input id="name" maxlength="40" autocomplete="off"></label>
+    <label>Price per month ($) <input id="price" inputmode="decimal" autocomplete="off"></label>
+    <label>Renews on day (1 to 28) <input id="day" inputmode="numeric" autocomplete="off"></label>
+    <button class="wide" type="submit">Add subscription</button>
+  </form>
+  <p id="message" role="status"></p>
+  <button id="backup" type="button">Copy backup</button>
+
+  <ul id="list"></ul>
+
+  <script>
+    // ---------- Saving and loading ----------
+    // localStorage keeps text in this browser, even after you close the page.
+    const STORAGE_KEY = "subscriptions";
+
+    function loadSubscriptions() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved === null) return [];          // first visit: nothing saved yet
+      try {
+        return JSON.parse(saved);             // turn the saved text back into an array
+      } catch {
+        return [];                            // saved text was damaged: start fresh
+      }
+    }
+
+    function saveSubscriptions() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(subscriptions));
+    }
+
+    let subscriptions = loadSubscriptions();
+
+    // ---------- Working things out ----------
+    // Days until a day of the month comes round (0 means today).
+    function daysUntil(dayOfMonth, today) {
+      const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      let next = new Date(today.getFullYear(), today.getMonth(), dayOfMonth);
+      if (next < start) {
+        next = new Date(today.getFullYear(), today.getMonth() + 1, dayOfMonth);
+      }
+      return Math.round((next - start) / (1000 * 60 * 60 * 24));
+    }
+
+    // Checks the form. Returns a message if something is wrong, or null if it's fine.
+    function checkInput(name, priceText, dayText) {
+      if (name.length < 1 || name.length > 40) return "Name must be 1 to 40 characters.";
+      const price = Number(priceText);
+      if (priceText.trim() === "" || Number.isNaN(price)) return "Price must be a number, like 11.99.";
+      if (price <= 0 || price > 1000) return "Price must be more than $0 and no more than $1000.";
+      const day = Number(dayText);
+      if (!Number.isInteger(day) || day < 1 || day > 28) return "Renewal day must be a whole number from 1 to 28.";
+      return null;
+    }
+
+    // ---------- Drawing the page ----------
+    function showSubscriptions() {
+      const list = document.getElementById("list");
+      list.innerHTML = "";                    // clear the old list (no user text here)
+      const today = new Date();
+      let monthly = 0;
+
+      // Soonest renewal first
+      const sorted = [...subscriptions].sort((a, b) => daysUntil(a.day, today) - daysUntil(b.day, today));
+
+      for (const sub of sorted) {
+        monthly = monthly + sub.price;
+        const days = daysUntil(sub.day, today);
+
+        const item = document.createElement("li");
+        if (days <= 3) item.className = "soon";
+
+        const text = document.createElement("span");
+        const when = days === 0 ? "renews today" : `renews in ${days} day${days === 1 ? "" : "s"}`;
+        text.textContent = `${sub.name}: $${sub.price.toFixed(2)}, ${when}`;   // textContent keeps typed text as text
+
+        const remove = document.createElement("button");
+        remove.textContent = "Delete";
+        remove.addEventListener("click", () => {
+          subscriptions = subscriptions.filter((s) => s.id !== sub.id);
+          saveSubscriptions();
+          showSubscriptions();
+        });
+
+        item.append(text, remove);
+        list.append(item);
+      }
+
+      document.getElementById("totals").textContent =
+        subscriptions.length === 0
+          ? "No subscriptions yet. Add your first one below."
+          : `$${monthly.toFixed(2)} a month, $${(monthly * 12).toFixed(2)} a year`;
+    }
+
+    // ---------- Reacting to the form ----------
+    document.getElementById("addForm").addEventListener("submit", (event) => {
+      event.preventDefault();                 // stop the page reloading
+      const name = document.getElementById("name").value.trim();
+      const priceText = document.getElementById("price").value;
+      const dayText = document.getElementById("day").value;
+      const message = document.getElementById("message");
+
+      const problem = checkInput(name, priceText, dayText);
+      if (problem) {
+        message.textContent = problem;
+        return;
+      }
+
+      subscriptions.push({ id: Date.now(), name: name, price: Number(priceText), day: Number(dayText) });
+      saveSubscriptions();
+      message.textContent = `Added ${name}.`;
+      document.getElementById("addForm").reset();
+      showSubscriptions();
+    });
+
+    // ---------- Backup ----------
+    // Copies the saved list (already JSON text) to the clipboard.
+    document.getElementById("backup").addEventListener("click", async () => {
+      const message = document.getElementById("message");
+      const text = localStorage.getItem(STORAGE_KEY) || "[]";
+      try {
+        await navigator.clipboard.writeText(text);
+        message.textContent = "Backup copied. Paste it into a note to keep it safe.";
+      } catch {
+        message.textContent = "Couldn't copy automatically. Here's your backup: " + text;
+      }
+    });
+
+    showSubscriptions();
+  </script>
+</body>
+</html>

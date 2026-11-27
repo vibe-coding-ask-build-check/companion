@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html>
+<body>
+  <p id="unsafe"></p>
+  <p id="safe"></p>
+  <script>
+    const typedByUser = "<img src=x onerror=\"document.title='HACKED'\">";
+    document.getElementById("safe").textContent = typedByUser;   // shows the text
+    document.getElementById("unsafe").innerHTML = typedByUser;   // runs it
+  </script>
+</body>
+</html>
